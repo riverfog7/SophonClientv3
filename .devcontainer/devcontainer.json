@@ -1,0 +1,23 @@
+{
+  "name": "SophonClientv3 (Swift 6.4)",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {
+      "username": "ubuntu",
+      "installZsh": false,
+      "installOhMyZsh": false,
+      "upgradePackages": false
+    }
+  },
+  "remoteUser": "ubuntu",
+  "mounts": [
+    "source=${devcontainerId}-swift-build,target=${containerWorkspaceFolder}/.build,type=volume"
+  ],
+  "runArgs": [
+    "--cap-add=SYS_PTRACE",
+    "--security-opt=seccomp=unconfined"
+  ],
+  "postCreateCommand": "sudo chown -R ubuntu:ubuntu .build && swift package resolve"
+}
