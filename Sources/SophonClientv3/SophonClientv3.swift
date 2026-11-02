@@ -233,9 +233,21 @@ public final class SophonClientv3: @unchecked Sendable {
       update.flatMap {
         $0.gameID == gameID && $0.finished && !$0.cacheOnly ? $0.plan.targetVersion : nil
       } ?? install.flatMap { $0.gameID == gameID && $0.finished ? $0.version : nil }
-    return resolveInstalledVersion(
-      md5: digest?.md5, gameID: gameID, records: try await records,
+    let scanInfo = try await records
+    let detected = resolveInstalledVersion(
+      md5: digest?.md5, gameID: gameID, records: scanInfo,
       completedVersion: completedVersion)
+    guard detected.candidates.isEmpty, let digest else { return detected }
+    let branch = try manifestManager.getGameSubbranch()
+    let (manifest, _) = try await manifestManager.getSophonManifest(matchingField: "game")
+    guard
+      let file = manifest.files.first(where: {
+        $0.filename == gameLaunchConfig.exeFileName && $0.flags == FILE_FLAG_FILE
+      })
+    else { return detected }
+    return resolveInstalledVersion(
+      md5: digest.md5, gameID: gameID, records: scanInfo, completedVersion: completedVersion,
+      manifestExecutable: (version: branch.tag, md5: file.md5))
   }
 
   public func nextAction() async throws -> GameAction {

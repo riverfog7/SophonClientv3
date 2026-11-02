@@ -1141,6 +1141,38 @@ func testTransferVersionAndActionDecision() throws {
     ).version == "2")
   let live = try branch("2", from: ["1"])
   let future = try branch("3", from: ["2"])
+  let manifestExecutable = (version: "2", md5: "manifest-only")
+  let manifestDetected = resolveInstalledVersion(
+    md5: "MANIFEST-ONLY", gameID: "fixture", records: records, completedVersion: nil,
+    manifestExecutable: manifestExecutable)
+  #expect(manifestDetected.version == "2" && manifestDetected.candidates == ["2"])
+  #expect(manifestDetected.executableMD5 == "MANIFEST-ONLY")
+  #expect(
+    decideGameAction(
+      installed: manifestDetected, live: live, future: nil, installation: nil, update: nil,
+      futureCached: false
+    ).action == .none)
+  for md5: String? in [nil, "corrupt"] {
+    let unknown = resolveInstalledVersion(
+      md5: md5, gameID: "fixture", records: records, completedVersion: "2",
+      manifestExecutable: manifestExecutable)
+    #expect(unknown.version == nil && unknown.candidates.isEmpty)
+    #expect(
+      decideGameAction(
+        installed: unknown, live: live, future: nil, installation: nil, update: nil,
+        futureCached: false
+      ).action == .install)
+  }
+  #expect(
+    resolveInstalledVersion(
+      md5: "new", gameID: "fixture", records: records, completedVersion: nil,
+      manifestExecutable: (version: "2", md5: "new")
+    ).version == "3")
+  #expect(
+    resolveInstalledVersion(
+      md5: "shared", gameID: "fixture", records: records, completedVersion: nil,
+      manifestExecutable: (version: "2", md5: "shared")
+    ).version == nil)
   let older = InstalledVersion(version: "1", executableMD5: nil, candidates: ["1"])
   let current = InstalledVersion(version: "2", executableMD5: nil, candidates: ["2"])
   let ahead = InstalledVersion(version: "3", executableMD5: nil, candidates: ["3"])

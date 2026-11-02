@@ -43,12 +43,19 @@ public struct GameAction: Codable, Sendable {
 }
 
 internal func resolveInstalledVersion(
-  md5: String?, gameID: String, records: GameScanInfos, completedVersion: String?
+  md5: String?, gameID: String, records: GameScanInfos, completedVersion: String?,
+  manifestExecutable: (version: String, md5: String)? = nil
 ) -> InstalledVersion {
-  let candidates = Set(
+  var candidates = Set(
     records.gameScanInfo.filter { $0.gameID == gameID }.flatMap(\.gameExeList)
       .filter { $0.md5.lowercased() == md5?.lowercased() }.map(\.version)
   ).sorted()
+  if candidates.isEmpty, let md5, !md5.isEmpty, let manifestExecutable,
+    !manifestExecutable.version.isEmpty,
+    md5.lowercased() == manifestExecutable.md5.lowercased()
+  {
+    candidates = [manifestExecutable.version]
+  }
   let version =
     candidates.count == 1
     ? candidates.first
