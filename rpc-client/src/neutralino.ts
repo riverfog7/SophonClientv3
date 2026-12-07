@@ -1,4 +1,4 @@
-import { SophonRpcClient as SharedClient, type RpcClientOptions, type RpcTransport } from "./index.js";
+import { SophonRpcClient as SharedClient, errorOf, type RpcClientOptions, type RpcTransport } from "./index.js";
 
 export * from "./index.js";
 
@@ -53,8 +53,9 @@ class NeutralinoTransport implements RpcTransport {
       this.queued = [];
       if (this.ended) throw new Error("RPC process exited during startup");
     } catch (error) {
-      await this.dispose();
-      throw error;
+      // A failed cleanup must not hide why the process could not start.
+      await this.dispose().catch(() => undefined);
+      throw errorOf(error);
     }
   }
 

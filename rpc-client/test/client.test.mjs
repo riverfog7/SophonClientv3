@@ -388,6 +388,25 @@ test("Neutralino startup buffers early events and cleans a failed spawn subscrip
   assert.equal(removed, true);
 });
 
+test("Neutralino plain-object rejections keep their code and message", async () => {
+  const neutralinoError = { code: "NE_OS_UPDNOPR", message: "No process found" };
+  const transport = new FakeTransport();
+  transport.write = async () => { throw neutralinoError; };
+  const client = SophonRpcClient.fromTransport(transport);
+  await assert.rejects(client.call("lost"), { message: "NE_OS_UPDNOPR: No process found" });
+  assert.equal(client.isClosed, false);
+  await client.close();
+  assert.equal(client.isClosed, true);
+  const api = {
+    events: {
+      async on() {},
+      async off() { throw { code: "NE_EV_OFF", message: "cleanup failed" }; },
+    },
+    os: { async spawnProcess() { throw { code: "NE_OS_SPAWN", message: "spawn failed" }; } },
+  };
+  await assert.rejects(NeutralinoClient.stdio("cli", [], { neutralino: api }), { message: "NE_OS_SPAWN: spawn failed" });
+});
+
 test("browser and Neutralino entry points have no Node transport imports", async () => {
   for (const file of ["index.js", "neutralino.js"]) {
     const contents = await readFile(new URL("../dist/" + file, import.meta.url), "utf8");

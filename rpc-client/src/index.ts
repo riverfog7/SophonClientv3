@@ -304,8 +304,13 @@ export class RpcError extends Error {
   }
 }
 
-function errorOf(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
+// Neutralino rejects native calls with plain { code, message } objects.
+export function errorOf(error: unknown): Error {
+  if (error instanceof Error) return error;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return new Error("code" in error && error.code ? `${error.code}: ${error.message}` : error.message);
+  }
+  return new Error(String(error));
 }
 
 function positiveTimeout(value: number): number {
@@ -377,6 +382,10 @@ export class SophonRpcClient {
       },
       dispose() { receive = () => {}; },
     }, options);
+  }
+
+  get isClosed(): boolean {
+    return this.closed || this.closing;
   }
 
   onNotification(listener: (notification: Notification) => void | Promise<void>): () => void {
