@@ -1104,6 +1104,59 @@ func testTransferResourceBlacklist() async throws {
   #expect(finished.finished && finished.plan.installFiles.map(\.fileURL) == [retainedURL])
 }
 
+private func transferTestCategories(_ fields: [(String, String, [String])]) throws
+  -> [GameBranchCategory]
+{
+  try JSONDecoder().decode(
+    [GameBranchCategory].self,
+    from: JSONSerialization.data(
+      withJSONObject: fields.map { field, type, scenarios in
+        [
+          "category_id": field, "matching_field": field, "type": "CATEGORY_TYPE_\(type)",
+          "scenarios": scenarios.map { "CATEGORY_SCENARIO_\($0)" },
+        ] as [String: Any]
+      }))
+}
+
+@Test
+func testTransferSplitVoicePackSelection() throws {
+  let categories = try transferTestCategories([
+    ("game", "RESOURCE", ["FULL", "BASE"]), ("10103", "RESOURCE", ["FULL"]),
+    ("en-us", "AUDIO", ["FULL", "BASE"]), ("en-us-10100", "AUDIO", ["FULL", "BASE"]),
+    ("en-us-10103", "AUDIO", ["FULL"]), ("en-us-10205", "AUDIO", ["FULL"]),
+    ("ja-jp", "AUDIO", ["FULL", "BASE"]), ("ja-jp-10103", "AUDIO", ["FULL"]),
+  ])
+  func select(
+    _ mode: GameBranchCategoryScenario, _ languages: Set<String>, deleted: Set<String> = []
+  ) throws -> Set<String> {
+    try selectMatchingFields(
+      categories: categories, mode: mode, languages: languages, deleted: deleted)
+  }
+
+  #expect(
+    try select(.full, ["en-us"])
+      == ["game", "10103", "en-us", "en-us-10100", "en-us-10103", "en-us-10205"])
+  #expect(try select(.base, ["en-us"]) == ["game", "en-us", "en-us-10100"])
+  #expect(try select(.base, ["en-us", "ja-jp"]) == ["game", "en-us", "en-us-10100", "ja-jp"])
+  #expect(try select(.full, []) == ["game", "10103"])
+  #expect(
+    try select(.full, ["en-us", "ja-jp"], deleted: ["10103", "en-us-10205"])
+      == ["game", "en-us", "en-us-10100", "ja-jp"])
+  for unavailable in ["en-us-10103", "en", "ko-kr", "game"] {
+    #expect(throws: SophonClientError.self) { try select(.full, [unavailable]) }
+  }
+}
+
+@Test
+func testTransferSingleVoicePackSelection() throws {
+  let categories = try transferTestCategories([
+    ("game", "RESOURCE", ["FULL"]), ("en-us", "AUDIO", ["FULL"]), ("ja-jp", "AUDIO", ["FULL"]),
+  ])
+  #expect(
+    try selectMatchingFields(
+      categories: categories, mode: .full, languages: ["en-us"], deleted: []) == ["game", "en-us"])
+}
+
 @Test
 func testTransferVersionAndActionDecision() throws {
   func branch(_ version: String, from: [String]) throws -> GameSubBranch {

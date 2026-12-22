@@ -460,44 +460,10 @@ public final class SophonClientv3: @unchecked Sendable {
     } else {
       branch = try manifestManager.getGameSubbranch(predownload: predownload)
     }
-    let resources = branch.getGameBranchCategories(
-      categoryScenario: mode,
-      categoryType: .resource
-    )
-
-    // compute which resource category to install
-    let deleted = try await getRemovedMatchingFields()
-    var resourceMatchingFields: Set<String> = []
-    for branchCategory in resources {
-      if !deleted.contains(branchCategory.matchingField) {
-        resourceMatchingFields.insert(branchCategory.matchingField)
-      }
-    }
-    guard !resourceMatchingFields.isEmpty else {
-      throw SophonClientError.UnknownError(
-        "No resource manifests are available for the requested installation mode."
-      )
-    }
-
-    // compute which voice packs to install
-    let availableVoicePacks = Set(
-      branch.categories
-        .filter { $0.type == .audio }
-        .map(\.matchingField)
-    )
-    let voicePackMatchingFields = try getInstalledVoicePacks().union(
-      additionalVoicePackMatchingFields)
-    for matchingField in voicePackMatchingFields {
-      guard availableVoicePacks.contains(matchingField) else {
-        throw SophonClientError.UnknownVoicePackError(matchingField)
-      }
-    }
-
-    guard resourceMatchingFields.intersection(voicePackMatchingFields).isEmpty else {
-      throw SophonClientError.UnknownError(
-        "voice pack matching field overlaps with resource matching fields")
-    }
-    return resourceMatchingFields.union(voicePackMatchingFields)
+    return try selectMatchingFields(
+      categories: branch.categories, mode: mode,
+      languages: getInstalledVoicePacks().union(additionalVoicePackMatchingFields),
+      deleted: await getRemovedMatchingFields())
   }
 
   public func install(
